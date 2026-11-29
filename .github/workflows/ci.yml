@@ -1,0 +1,116 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # All modules and their tests, on the compilers the README names.
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux, GCC 14
+            os: ubuntu-24.04
+            cc: gcc-14
+            cxx: g++-14
+          - name: Linux, Clang 18
+            os: ubuntu-24.04
+            cc: clang-18
+            cxx: clang++-18
+          - name: macOS, Apple Clang
+            os: macos-26
+            cc: clang
+            cxx: clang++
+    env:
+      CC: ${{ matrix.cc }}
+      CXX: ${{ matrix.cxx }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Tool versions
+        run: |
+          "$CXX" --version
+          cmake --version
+
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DPOLY_WARNINGS_AS_ERRORS=ON
+
+      - name: Build
+        run: cmake --build build --parallel 4
+
+      - name: Test
+        run: ctest --test-dir build --output-on-failure --no-tests=error
+
+  # fix poly/react as a plugin, loaded into a minimal LAMMPS and run on 1 and 4 processes.
+  lammps:
+    name: LAMMPS plugin
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      CC: gcc-14
+      CXX: g++-14
+      # the release named in src/lammps/README.md
+      LAMMPS_TAG: stable_30Sep2026_update1
+      # the runner has fewer physical cores than the 4 processes of the tests
+      OMPI_MCA_rmaps_base_oversubscribe: "true"
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install MPI
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libopenmpi-dev openmpi-bin
+
+      # change the suffix of the key when the LAMMPS build options below change
+      - name: Restore LAMMPS
+        id: lammps-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            lammps/src
+            lammps/build/lmp
+          key: lammps-${{ env.LAMMPS_TAG }}-ubuntu-24.04-gcc14-v1
+
+      - name: Build LAMMPS
+        if: steps.lammps-cache.outputs.cache-hit != 'true'
+        run: |
+          git clone --depth 1 --branch "$LAMMPS_TAG" https://github.com/lammps/lammps.git
+          cmake -S lammps/cmake -B lammps/build -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_STANDARD=17 \
+                -DBUILD_MPI=on -DPKG_PLUGIN=on -DPKG_MOLECULE=on
+          cmake --build lammps/build --parallel 4
+
+      # saved at once, so that a failing plugin does not cost the next run a LAMMPS build
+      - name: Save LAMMPS
+        if: steps.lammps-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            lammps/src
+            lammps/build/lmp
+          key: ${{ steps.lammps-cache.outputs.cache-primary-key }}
+
+      - name: Configure
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DPOLY_WARNINGS_AS_ERRORS=ON \
+                -DPOLYREACT_LAMMPS_SOURCE="$PWD/lammps/src" \
+                -DPOLYREACT_LAMMPS_EXECUTABLE="$PWD/lammps/build/lmp"
+
+      - name: Build the plugin
+        run: cmake --build build --parallel 4 --target polyreactplugin polyreact_preset
+
+      - name: Test
+        run: ctest --test-dir build -R '^lammps\.plugin$' --output-on-failure --no-tests=error
