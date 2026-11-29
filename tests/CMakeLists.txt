@@ -69,6 +69,22 @@ add_test(NAME statistical.smoke_frp
   COMMAND stat_react ${POLY_EXAMPLES}/example_5/smoke_small.ini mechanism=frp cyclization=false
           directory=${CMAKE_BINARY_DIR}/smoke/stat_frp seed=7)
 
+# ---- model comparison (examples/example_6) ------------------------------------------------------
+# The whole pipeline on tiny systems: job lists, runs and analysis. The analysis needs numpy and
+# scipy in the Python of Python3_EXECUTABLE; without them the tests are skipped, or fail if
+# POLY_REQUIRE_COMPARISON is set in the environment.
+find_package(Python3 COMPONENTS Interpreter)
+function(poly_add_comparison_test kind)
+  add_test(NAME comparison.${kind}
+    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/comparison/run_pipeline.py ${kind}
+            --example ${POLY_EXAMPLES}/example_6 --build ${CMAKE_BINARY_DIR}
+            --workdir ${CMAKE_BINARY_DIR}/smoke/comparison_${kind} ${ARGN})
+  set_tests_properties(comparison.${kind} PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 900)
+endfunction()
+if(Python3_Interpreter_FOUND AND UNIX)
+  poly_add_comparison_test(lattice)
+endif()
+
 # ---- lammps (fix poly/react; GPL-2.0, sources in src/lammps) -------------------------------------
 add_executable(polyreact_tests ${CMAKE_SOURCE_DIR}/src/lammps/tests/test_main.cpp)
 target_link_libraries(polyreact_tests PRIVATE polyreact_core poly_warnings)
@@ -88,4 +104,7 @@ if(POLYREACT_LAMMPS_EXECUTABLE AND TARGET polyreactplugin)
             --lmp ${POLYREACT_LAMMPS_EXECUTABLE} --plugin $<TARGET_FILE:polyreactplugin>
             --preset $<TARGET_FILE:polyreact_preset> --mpirun "${polyreact_mpirun}" --np 1 4
             --workdir ${CMAKE_BINARY_DIR}/smoke/lammps_plugin)
+  if(UNIX)
+    poly_add_comparison_test(md --lmp ${POLYREACT_LAMMPS_EXECUTABLE} --plugin $<TARGET_FILE:polyreactplugin>)
+  endif()
 endif()

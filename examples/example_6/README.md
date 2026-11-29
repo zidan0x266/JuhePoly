@@ -123,6 +123,12 @@ and smoke); for the lattice list `--models bfm stat`, and for the LAMMPS list `-
 (default) or `paper`. The LAMMPS runs write their reaction
 file (`react.cfg`) with `polyreact_preset` from these rate constants.
 
+The tests `comparison.lattice` and `comparison.md` (`ctest -R '^comparison\.'`) run this pipeline at
+the smoke size and check that the tables hold a value from every run; they do not check the values
+against a reference. They need numpy and scipy (configure with `-DPython3_EXECUTABLE` naming a Python
+that has them, otherwise they are skipped), and `comparison.md` needs the LAMMPS of the plugin tests
+(`-DPOLYREACT_LAMMPS_EXECUTABLE`).
+
 Every run writes into `bfm/`, `stat/`, `md/` or `md_paper/` under `<mechanism>_X<x>_s<sample>`. The
 3dbfm and statistical runs turn their PSF snapshots (every 0.01 in conversion) into
 `clusters_<s>.csv` and delete them; the LAMMPS runs write the same quantities to their thermo output
