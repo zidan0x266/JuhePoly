@@ -39,6 +39,8 @@ jobs:
     env:
       CC: ${{ matrix.cc }}
       CXX: ${{ matrix.cxx }}
+      # the tests comparison.* fail instead of being skipped
+      POLY_REQUIRE_COMPARISON: "1"
     steps:
       - uses: actions/checkout@v7
 
@@ -49,13 +51,25 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y ${{ matrix.apt }}
 
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: false
+
+      # for the analysis in the tests comparison.*
+      - name: Install numpy and scipy
+        run: |
+          uv venv .venv
+          uv pip install --python .venv numpy scipy
+
       - name: Tool versions
         run: |
           "$CXX" --version
           cmake --version
 
       - name: Configure
-        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DPOLY_WARNINGS_AS_ERRORS=ON
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DPOLY_WARNINGS_AS_ERRORS=ON \
+                -DPython3_EXECUTABLE="$PWD/.venv/bin/python"
 
       - name: Build
         run: cmake --build build --parallel 4 -- -k
@@ -63,7 +77,8 @@ jobs:
       - name: Test
         run: ctest --test-dir build --output-on-failure --no-tests=error
 
-  # fix poly/react as a plugin, loaded into a minimal LAMMPS and run on 1 and 4 processes.
+  # fix poly/react as a plugin, loaded into a minimal LAMMPS: its tests on 1 and 4 processes, and the
+  # LAMMPS runs of the model comparison.
   lammps:
     name: LAMMPS plugin
     runs-on: ubuntu-24.04
@@ -75,6 +90,7 @@ jobs:
       LAMMPS_TAG: stable_30Sep2026_update1
       # the runner has fewer physical cores than the 4 processes of the tests
       OMPI_MCA_rmaps_base_oversubscribe: "true"
+      POLY_REQUIRE_COMPARISON: "1"
     steps:
       - uses: actions/checkout@v7
 
@@ -82,6 +98,16 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libopenmpi-dev openmpi-bin
+
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: false
+
+      # for the analysis in the tests comparison.*
+      - name: Install numpy and scipy
+        run: |
+          uv venv .venv
+          uv pip install --python .venv numpy scipy
 
       # change the suffix of the key when the LAMMPS build options below change
       - name: Restore LAMMPS
@@ -115,10 +141,11 @@ jobs:
         run: |
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DPOLY_WARNINGS_AS_ERRORS=ON \
                 -DPOLYREACT_LAMMPS_SOURCE="$PWD/lammps/src" \
-                -DPOLYREACT_LAMMPS_EXECUTABLE="$PWD/lammps/build/lmp"
+                -DPOLYREACT_LAMMPS_EXECUTABLE="$PWD/lammps/build/lmp" \
+                -DPython3_EXECUTABLE="$PWD/.venv/bin/python"
 
       - name: Build the plugin
         run: cmake --build build --parallel 4 --target polyreactplugin polyreact_preset -- -k
 
       - name: Test
-        run: ctest --test-dir build -R '^lammps\.plugin$' --verbose --no-tests=error
+        run: ctest --test-dir build -R '^(lammps\.plugin|comparison\.md)$' --verbose --no-tests=error

@@ -35,3 +35,5 @@ Every executable is driven by an INI file with `key=value` command-line override
 ## Tests
 
 Unit tests are plain executables (`<module>_tests`) that return non-zero on failure, with no test framework. Smoke tests in `tests/CMakeLists.txt` run the real binaries on the small `examples/*/smoke_*.ini` systems and write into `build/smoke/`. A new module needs both a unit test executable and smoke tests registered there.
+
+`comparison.lattice` and `comparison.md` (the latter with the LAMMPS tests) run the pipeline of example 6 on tiny systems through `tests/comparison/run_pipeline.py`. Its analysis needs numpy and scipy, otherwise the tests are skipped: `uv venv .venv && uv pip install --python .venv numpy scipy`, then configure with `-DPython3_EXECUTABLE=$PWD/.venv/bin/python`.
