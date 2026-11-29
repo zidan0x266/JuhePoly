@@ -74,8 +74,8 @@ int dedup(int nstart, int nstop, tagint *copy)
 
 /* ---------------------------------------------------------------------- */
 
-FixPolyReact::FixPolyReact(LAMMPS *lmp, int narg, char **arg) :
-    Fix(lmp, narg, arg), random_(nullptr), list_(nullptr), random_partner_(false), nearest_(false),
+FixPolyReact::FixPolyReact(LAMMPS *lammps, int narg, char **arg) :
+    Fix(lammps, narg, arg), random_(nullptr), list_(nullptr), random_partner_(false), nearest_(false),
     functionality_index_(-1), max_per_check_(-1), cutoff_(0.0), cutsq_(0.0), commflag_(0),
     special_depth_(3), angles_(false), log_(nullptr), total_(0), last_(0), tally_{},
     stats_step_(-1), stats_bonds_(-1), stats_{}, nangles_(0), overflow_(0)
@@ -170,15 +170,15 @@ FixPolyReact::FixPolyReact(LAMMPS *lmp, int narg, char **arg) :
       error->all(FLERR, 3, "Fix poly/react: [reaction_{}]: dissociation is not supported yet",
                  reaction.name);
     if (kind != polyreact::Kind::Association || reaction.virtual_bond) continue;
-    const polyreact::Group *group = file_->find_group(reaction.group);
-    if (!group || !group->bond_type)
+    const polyreact::Group *reaction_group = file_->find_group(reaction.group);
+    if (!reaction_group || !reaction_group->bond_type)
       error->all(FLERR, 3, "Fix poly/react: [reaction_{}] creates bonds, but its group has no bond_type",
                  reaction.name);
-    bond_type_[r] = *group->bond_type;
+    bond_type_[r] = *reaction_group->bond_type;
     if (bond_type_[r] < 1 || bond_type_[r] > atom->nbondtypes)
       error->all(FLERR, 3, "Fix poly/react: [reaction_{}]: bond type {} does not exist", reaction.name,
                  bond_type_[r]);
-    angle_type_[r] = group->angle_type.value_or(0);
+    angle_type_[r] = reaction_group->angle_type.value_or(0);
     if (angle_type_[r] != 0 && !atom->avec->angles_allow)
       error->all(FLERR, 3, "Fix poly/react: [reaction_{}] creates angles, but the atom style has none",
                  reaction.name);

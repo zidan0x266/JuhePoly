@@ -41,7 +41,7 @@ built and tested together from the repository root.
 
 ## Build
 
-Requires CMake ≥ 3.20 and a C++23 compiler, e.g. GCC 14+ or Clang 18+.
+Requires CMake ≥ 3.20 and a C++23 compiler, e.g. GCC 14+ or Clang 19+.
 
 ```bash
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
