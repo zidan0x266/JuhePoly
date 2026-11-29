@@ -4,7 +4,7 @@ JuhePoly is a C++23 simulation toolkit for polymerization (FRP and ATRP chemistr
 
 ## Build and test
 
-CMake >= 3.20 and a C++23 compiler (GCC 14+ or Clang 18+). Everything builds and tests from the repo root.
+CMake >= 3.20 and a C++23 compiler (GCC 14+ or Clang 19+). Everything builds and tests from the repo root.
 
 ```bash
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
