@@ -226,9 +226,9 @@ Outcome reference_step(const DllSystem& sys, const std::vector<std::uint8_t>& fi
         if (moving(q)) violators.insert(loop_id[sys.site(q)]);
       }
     };
-    for (const auto [a, b] : bonds) {
+    for (const auto& [a, b] : bonds) {
       if (!moving(a) && !moving(b)) continue;
-      for (const auto [c, d] : bonds) {
+      for (const auto& [c, d] : bonds) {
         if (c == a || c == b || d == a || d == b || (!moving(c) && !moving(d))) continue;
         if (touches(a, b, c, d)) fail({a, b, c, d});
       }
