@@ -121,4 +121,4 @@ jobs:
         run: cmake --build build --parallel 4 --target polyreactplugin polyreact_preset -- -k
 
       - name: Test
-        run: ctest --test-dir build -R '^lammps\.plugin$' --output-on-failure --no-tests=error
+        run: ctest --test-dir build -R '^lammps\.plugin$' --verbose --no-tests=error
