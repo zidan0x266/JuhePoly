@@ -43,9 +43,10 @@ reaction/
 log.lammps
 log.cite
 
-# Python caches
+# Python caches and virtual environments
 __pycache__/
 *.pyc
+.venv/
 
 # editors and OS
 .DS_Store

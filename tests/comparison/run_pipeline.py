@@ -10,8 +10,8 @@ run_job.sh runs them and analyze.py compares the results.
 Checks that every run succeeds and that the comparison tables hold a value from every run. It does
 not check the values against a reference.
 
-The analysis needs numpy and scipy. Without them the test is skipped (exit code 77), or fails if
-POLY_REQUIRE_COMPARISON is set in the environment.
+The test needs Python 3.10 or newer with numpy and scipy. Without them it is skipped (exit code 77),
+or fails if POLY_REQUIRE_COMPARISON is set in the environment.
 """
 import argparse
 import os
@@ -140,6 +140,9 @@ def main():
     a = p.parse_args()
     if a.kind == "md" and not (a.lmp and a.plugin):
         p.error("md needs --lmp and --plugin")
+    if sys.version_info < (3, 10):
+        print(f"the test needs Python 3.10 or newer, {sys.executable} is {sys.version.split()[0]}")
+        sys.exit(1 if os.environ.get("POLY_REQUIRE_COMPARISON") else SKIP)
     try:
         import numpy  # noqa: F401
         import scipy.sparse  # noqa: F401

@@ -70,9 +70,9 @@ add_test(NAME statistical.smoke_frp
           directory=${CMAKE_BINARY_DIR}/smoke/stat_frp seed=7)
 
 # ---- model comparison (examples/example_6) ------------------------------------------------------
-# The whole pipeline on tiny systems: job lists, runs and analysis. The analysis needs numpy and
-# scipy in the Python of Python3_EXECUTABLE; without them the tests are skipped, or fail if
-# POLY_REQUIRE_COMPARISON is set in the environment.
+# comparison.lattice and comparison.md run the whole pipeline on tiny systems: job lists, runs and
+# analysis. They need Python 3.10 or newer with numpy and scipy (set Python3_EXECUTABLE); without
+# them the tests are skipped, or fail if POLY_REQUIRE_COMPARISON is set in the environment.
 find_package(Python3 COMPONENTS Interpreter)
 function(poly_add_comparison_test kind)
   add_test(NAME comparison.${kind}
