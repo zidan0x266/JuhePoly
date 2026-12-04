@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="logo/juhepoly_logo.png" alt="JuhePoly" width="640">
+</p>
+
 # JuhePoly
 
 [![C++23](https://img.shields.io/badge/C%2B%2B-23-00599C?logo=cplusplus&logoColor=white)](https://en.cppreference.com/w/cpp/23)
