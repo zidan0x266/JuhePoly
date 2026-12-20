@@ -31,10 +31,10 @@ Keys can be grouped under optional `[system]`, `[network]`, `[run]` and `[output
 | | Key | Default | Meaning |
 |:--|:--|:--|:--|
 | **System** | `chain_length` | `18` | beads per strand (at least 2); with a length distribution, the number-average length |
-| | `length_distribution` | `monodisperse` | `monodisperse`, `gaussian`, `schulz_zimm`, `lognormal`, `flory`, `poisson` or `weibull_nycander_gold`, as in randomwalk (see its [*Chain lengths*](../randomwalk/README.md#chain-lengths)) |
-| | `dispersity` | `1` | dispersity Đ = L<sub>w</sub>/L<sub>n</sub> of the strand lengths; left out for `flory` and `poisson` |
-| | `min_chain_length` | `2` | shortest strand of a distribution (at least 2) |
-| | `max_chain_length` | `0` | longest strand of a distribution (`0` or at least `min_chain_length`); `0` limits it only by the number of strand beads |
+| | `length_distribution` | `monodisperse` | `monodisperse`, `gaussian`, `schulz_zimm`, `lognormal`, `flory`, `poisson`, `weibull_nycander_gold` or `bimodal`, as in randomwalk (see its [*Chain lengths*](../randomwalk/README.md#chain-lengths)) |
+| | `dispersity` | `1` | dispersity Đ = L<sub>w</sub>/L<sub>n</sub> of the strand lengths; left out for `flory`, `poisson` and `bimodal` |
+| | `min_chain_length` | `2` | shortest strand of a distribution (at least 2); for `bimodal`, the length of the short strands |
+| | `max_chain_length` | `0` | longest strand of a distribution (`0` or at least `min_chain_length`); `0` limits it only by the number of strand beads. For `bimodal`, the length of the long strands, which must be given |
 | | `n_chains` | `5680` | number of strands |
 | | `n_crosslinkers` | `2840` | number of cross-linkers (at least 1); the stoichiometric imbalance is r = f `n_crosslinkers` / (2 `n_chains`) |
 | | `functionality` | `4` | sites per cross-linker, f (1 to 255) |

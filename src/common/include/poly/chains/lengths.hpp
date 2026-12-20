@@ -5,7 +5,8 @@
 // for every integer length N between a lower and an optional upper bound. The two-parameter
 // shapes (Gaussian, Schulz-Zimm, log-normal, Weibull-Nycander-Gold) are set by the number-average
 // chain length Ln and the dispersity Đ = Lw/Ln, the one-parameter shapes (Flory, Poisson) by Ln
-// alone.
+// alone. A bimodal distribution puts every chain at one of the two bounds, in the number ratio
+// that gives Ln, so Ln and the bounds set it.
 // The parameters are solved so that this truncated, discrete distribution has exactly the
 // requested Ln (and Đ); the textbook relations (such as Đ = 1 + 1/k for Schulz-Zimm) hold only
 // for the unbounded shapes and drift for short chains. Lengths are drawn by stratified sampling,
@@ -35,7 +36,8 @@ enum class LengthDistribution {
   LogNormal,           ///< P(N) ∝ N^-1 exp[-(ln N - mu)^2 / (2 sigma^2)]
   Flory,               ///< P(N) ∝ a^N, the most probable distribution
   Poisson,             ///< P(N) ∝ a^(N-1) / (N-1)!
-  WeibullNycanderGold  ///< living polymerization with slow initiation; see weibull_nycander_gold()
+  WeibullNycanderGold,  ///< living polymerization with slow initiation; see weibull_nycander_gold()
+  Bimodal               ///< chains of min_length or max_length beads only, a mixture of two precursors
 };
 
 [[nodiscard]] std::string_view to_string(LengthDistribution d) noexcept;
@@ -44,18 +46,24 @@ enum class LengthDistribution {
 [[nodiscard]] constexpr bool one_parameter(LengthDistribution d) noexcept {
   return d == LengthDistribution::Flory || d == LengthDistribution::Poisson;
 }
+/// Whether the dispersity follows from the number average and the bounds, so that it is not
+/// given: the one-parameter shapes and the bimodal distribution.
+[[nodiscard]] constexpr bool dispersity_follows(LengthDistribution d) noexcept {
+  return one_parameter(d) || d == LengthDistribution::Bimodal;
+}
 
 struct LengthSpec {
   LengthDistribution distribution{LengthDistribution::Monodisperse};
   double mean{18.0};          ///< number-average chain length Ln, in beads
   /// Đ = Lw/Ln of a two-parameter shape; 1 gives monodisperse chains whatever the shape. Not
-  /// used by the one-parameter shapes, whose dispersity follows from Ln, and left at 1 for them.
+  /// used where the dispersity follows from Ln and the bounds (dispersity_follows()), and left
+  /// at 1 there.
   double dispersity{1.0};
-  std::size_t min_length{2};  ///< shortest chain
-  std::size_t max_length{0};  ///< longest chain; 0: no upper bound
+  std::size_t min_length{2};  ///< shortest chain; the short chains of a bimodal distribution
+  std::size_t max_length{0};  ///< longest chain, 0: no upper bound; the long chains of a bimodal distribution
 
   [[nodiscard]] bool monodisperse() const noexcept {
-    return distribution == LengthDistribution::Monodisperse || (dispersity == 1.0 && !one_parameter(distribution));
+    return distribution == LengthDistribution::Monodisperse || (dispersity == 1.0 && !dispersity_follows(distribution));
   }
 };
 
@@ -91,8 +99,9 @@ class ChainLengthDistribution {
   [[nodiscard]] double weight_average() const noexcept { return weight_average_; }
   [[nodiscard]] double dispersity() const noexcept { return weight_average_ / number_average_; }
   /// The solved parameters: mu and sigma of a Gaussian, k and theta of a Schulz-Zimm, mu and
-  /// sigma of ln N of a log-normal, a of a Flory or Poisson (second zero), and v and r of a
-  /// Weibull-Nycander-Gold distribution (as in weibull_nycander_gold()); zero when monodisperse.
+  /// sigma of ln N of a log-normal, a of a Flory or Poisson (second zero), v and r of a
+  /// Weibull-Nycander-Gold distribution (as in weibull_nycander_gold()), and the number fraction
+  /// of the short chains of a bimodal distribution (second zero); zero when monodisperse.
   [[nodiscard]] const std::array<double, 2>& parameters() const noexcept { return parameters_; }
   /// The shape and its parameters in words, e.g. "Schulz-Zimm, k = 2, theta = 9".
   [[nodiscard]] std::string describe() const;
@@ -133,11 +142,12 @@ class ChainLengthDistribution {
 /// The same keys in INI syntax, one line each.
 [[nodiscard]] std::string length_keys_ini(const LengthSpec& spec);
 /// `spec` for a system of `n_chains` chains: with max_chain_length 0, no chain is longer than all
-/// the chain beads together, n_chains times the number average.
+/// the chain beads together, n_chains times the number average. A bimodal distribution keeps 0,
+/// as its long chains must be given.
 [[nodiscard]] LengthSpec bounded_by_system(LengthSpec spec, std::size_t n_chains);
 
-/// "schulz_zimm lengths of number-average 18 and dispersity 1.5", or for a one-parameter shape
-/// "flory lengths of number-average 18".
+/// "schulz_zimm lengths of number-average 18 and dispersity 1.5", or where the dispersity
+/// follows "flory lengths of number-average 18".
 [[nodiscard]] std::string describe_target(const LengthSpec& spec);
 
 /// For every chain length: the number of chains drawn with it and the number expected from

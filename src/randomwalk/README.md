@@ -1,10 +1,11 @@
 # randomwalk — chain packing for end-linked networks
 
 Precursor chains are grown as self-avoiding random walks on a face-centered cubic (FCC) lattice
-and single-bead cross-linkers are put on random empty sites. The chains all have one length, or
-their lengths follow a distribution (Gaussian, Schulz–Zimm, log-normal, Flory, Poisson or
+and single-bead cross-linkers are put on random empty sites. The chains all have one length,
+follow a distribution (Gaussian, Schulz–Zimm, log-normal, Flory, Poisson or
 Weibull–Nycander–Gold) with a given number-average length and, for the two-parameter shapes, a
-given dispersity. The result is written as a LAMMPS data file, the starting point of
+given dispersity, or mix two lengths in the ratio that gives the number average (bimodal).
+The result is written as a LAMMPS data file, the starting point of
 coarse-grained end-linking simulations with `fix bond/create`. The original program, the
 *Amorphous Polymer Generator*, was obtained from Mark A. Tschopp and Don K. Ward, Center for
 Advanced Vehicular Systems, Mississippi State University, who used it in [1, 2]; the end-linking
@@ -33,10 +34,10 @@ Keys can be grouped under optional `[system]`, `[walk]`, `[run]` and `[output]` 
 | | Key | Default | Meaning |
 |:--|:--|:--|:--|
 | **System** | `chain_length` | `18` | beads per precursor chain (at least 2); with a length distribution, the number-average chain length L<sub>n</sub>, which need not be a whole number. Both end beads of every chain are reactive |
-| | `length_distribution` | `monodisperse` | `monodisperse`, `gaussian`, `schulz_zimm`, `lognormal`, `flory`, `poisson` or `weibull_nycander_gold`; see *Chain lengths* |
-| | `dispersity` | `1` | dispersity Đ = L<sub>w</sub>/L<sub>n</sub> of the chain lengths; `1` gives monodisperse chains with a two-parameter distribution. Left out for `flory` and `poisson`, whose dispersity follows from `chain_length` |
-| | `min_chain_length` | `2` | shortest chain of a distribution (at least 2) |
-| | `max_chain_length` | `0` | longest chain of a distribution (`0` or at least `min_chain_length`); `0` limits it only by the number of chain beads, `n_chains` × `chain_length` |
+| | `length_distribution` | `monodisperse` | `monodisperse`, `gaussian`, `schulz_zimm`, `lognormal`, `flory`, `poisson`, `weibull_nycander_gold` or `bimodal`; see *Chain lengths* |
+| | `dispersity` | `1` | dispersity Đ = L<sub>w</sub>/L<sub>n</sub> of the chain lengths; `1` gives monodisperse chains with a two-parameter distribution. Left out for `flory`, `poisson` and `bimodal`, whose dispersity follows from `chain_length` (and for `bimodal` from its two lengths) |
+| | `min_chain_length` | `2` | shortest chain of a distribution (at least 2); for `bimodal`, the length of the short chains |
+| | `max_chain_length` | `0` | longest chain of a distribution (`0` or at least `min_chain_length`); `0` limits it only by the number of chain beads, `n_chains` × `chain_length`. For `bimodal`, the length of the long chains, which must be given |
 | | `n_chains` | `5680` | number of precursor chains |
 | | `n_crosslinkers` | `2840` | number of single-bead cross-linkers |
 | | `functionality` | `4` | sites per cross-linker (1 to 255); the end-linking input of example_2 assumes 4 |
@@ -106,10 +107,10 @@ within statistical error. Three of its faults are not reproduced:
 ### Chain lengths
 
 With a `length_distribution` other than `monodisperse`, the chain length *N* (in beads) follows a
-discrete distribution *P*(*N*) on `min_chain_length` ≤ *N* ≤ `max_chain_length`, of one of six
-shapes:
+discrete distribution *P*(*N*) on `min_chain_length` ≤ *N* ≤ `max_chain_length`, of one of seven
+kinds:
 
-| `length_distribution` | *P*(*N*) ∝ | Parameters | Unbounded shape | Typical origin |
+| `length_distribution` | *P*(*N*) ∝ | Parameters | Relations | Typical origin |
 |:--|:--|:--|:--|:--|
 | `gaussian` | exp[−(*N* − μ)²/(2σ²)] | μ, σ | Đ = 1 + σ²/L<sub>n</sub>² | narrow, symmetric distributions |
 | `schulz_zimm` | *N*<sup>*k*−1</sup> exp(−*N*/θ) | *k*, θ | L<sub>n</sub> = *k*θ, Đ = 1 + 1/*k* | Schulz [6], Zimm [7] |
@@ -117,14 +118,15 @@ shapes:
 | `flory` | *a*<sup>*N*</sup> | *a* | L<sub>n</sub> = 1/(1 − *a*), Đ = 1 + *a* | the most probable distribution of linear step growth or of radical chain growth with termination by disproportionation (Flory [9]) |
 | `poisson` | *a*<sup>*N*−1</sup>/(*N* − 1)! | *a* | L<sub>n</sub> = *a* + 1, Đ = 1 + *a*/(*a* + 1)² | living polymerization with fast initiation (Flory [10]) |
 | `weibull_nycander_gold` | (1/*r*) ∫<sub>0</sub><sup>τ</sup> e<sup>−(τ−*w*)/*r*</sup> Poisson(*N* − 1; *w*) d*w* | *v*, *r* | Đ from 1 up to 4/3 | living polymerization with slow initiation, *r* = *k*<sub>p</sub>/*k*<sub>i</sub> (Weibull and Nycander [11], Gold [12]) |
+| `bimodal` | φ at *N* = *N*<sub>s</sub> (`min_chain_length`), 1 − φ at *N* = *N*<sub>l</sub> (`max_chain_length`), zero between | φ | φ = (*N*<sub>l</sub> − L<sub>n</sub>)/(*N*<sub>l</sub> − *N*<sub>s</sub>), Đ = [φ*N*<sub>s</sub>² + (1 − φ)*N*<sub>l</sub>²]/L<sub>n</sub>² | a mixture of two precursors, as in the bimodal end-linked networks of Mark and co-workers [13, 14] |
 
 The Flory and Poisson distributions have one parameter, so `chain_length` alone sets them and
-their dispersity follows: leave `dispersity` out. The other four have two, solved so that this
-discrete, bounded distribution has exactly the number-average length `chain_length` and the
-dispersity `dispersity`. The relations in the fourth column hold for the unbounded shapes only
-(lengths from 1 on for Flory, Poisson and Weibull–Nycander–Gold, continuous for the others), and
-they drift for short
-chains: for L<sub>n</sub> = 18 and Đ = 2, *k* = 1 and θ = 18 give L<sub>n</sub> = 19.5 and
+their dispersity follows: leave `dispersity` out. The Gaussian, Schulz–Zimm, log-normal and
+Weibull–Nycander–Gold distributions have two, solved so that this discrete, bounded distribution
+has exactly the number-average length `chain_length` and the dispersity `dispersity`. For these
+six shapes, the relations in the fourth column hold for the unbounded shapes only (lengths from 1
+on for Flory, Poisson and Weibull–Nycander–Gold, continuous for the others), and they drift for
+short chains: for L<sub>n</sub> = 18 and Đ = 2, *k* = 1 and θ = 18 give L<sub>n</sub> = 19.5 and
 Đ = 1.85 once lengths below 2 are left out, while the solved Schulz–Zimm distribution has
 *k* = 0.76; a Flory distribution of L<sub>n</sub> = 10 from 2 on has Đ = 1.72, not 1.9. The solved
 parameters are written to the log and to `chain_lengths.dat`.
@@ -140,6 +142,13 @@ Poisson distribution, slow initiation (*r* → ∞) broadens it up to Đ = 4/3 f
 stable direction; it reproduces Gold's table and agrees with numerical integration to 10<sup>−8</sup>
 for *r* from 0.05 to 3.
 
+The bimodal distribution mixes chains of two lengths, *N*<sub>s</sub> = `min_chain_length` and
+*N*<sub>l</sub> = `max_chain_length`, and the number fraction φ of the short chains gives the
+number-average length `chain_length`. `max_chain_length` must therefore be given, `chain_length`
+must lie strictly between the two lengths, and the dispersity follows: leave `dispersity` out. The
+relations in the table hold exactly. With `chain_length = 9`, `min_chain_length = 2` and
+`max_chain_length = 16`, for instance, half of the chains have 2 beads and half 16, and Đ = 1.60.
+
 At a given L<sub>n</sub>, each two-parameter shape reaches only a range of dispersities: with
 *N* ≥ 2 and L<sub>n</sub> = 10, for instance, a Gaussian reaches up to Đ = 1.72, a
 Weibull–Nycander–Gold distribution from 1.09 to 1.30 and a Schulz–Zimm distribution up to 2.52,
@@ -152,8 +161,8 @@ the chains grown in that order. The number of chains of every length then differ
 expected number *n P*(*N*) by less than 2, so the chains drawn have nearly the requested
 L<sub>n</sub> and Đ even when there are only a few thousand of them. The tail beyond the
 1 − 1/*n* quantile gets a single chain, so with few chains of a broad distribution Đ usually comes
-out slightly low and occasionally well above the target. Monodisperse lengths, including
-`dispersity = 1`, take no random numbers, so they leave the random sequence of the packing
+out slightly low and occasionally well above the target. Monodisperse lengths, including a
+two-parameter shape with `dispersity = 1`, take no random numbers, so they leave the random sequence of the packing
 unchanged.
 
 The box is sized from the chain beads drawn. The number of cross-linkers stays as given: for
@@ -229,3 +238,9 @@ module), and the random number generator and the configuration reader with all m
     Scand.* **1954**, 8, 847–858. [10.3891/acta.chem.scand.08-0847](https://doi.org/10.3891/acta.chem.scand.08-0847)
 12. L. Gold. Statistics of Polymer Molecular Size Distribution for an Invariant Number of Propagating
     Chains. *J. Chem. Phys.* **1958**, 28, 91–99. [10.1063/1.1744088](https://doi.org/10.1063/1.1744088)
+13. M. A. Llorente, A. L. Andrady, J. E. Mark. Model networks of end-linked polydimethylsiloxane
+    chains. XI. Use of very short network chains to improve ultimate properties. *J. Polym. Sci.
+    Polym. Phys. Ed.* **1981**, 19, 621–630.
+    [10.1002/pol.1981.180190406](https://doi.org/10.1002/pol.1981.180190406)
+14. J. E. Mark. Improved Elastomers through Control of Network Chain-Length Distributions. *Rubber
+    Chem. Technol.* **1999**, 72, 465–483. [10.5254/1.3538814](https://doi.org/10.5254/1.3538814)

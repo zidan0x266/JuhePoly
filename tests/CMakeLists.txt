@@ -33,6 +33,9 @@ add_test(NAME randomwalk.smoke_polydisperse
 add_test(NAME randomwalk.smoke_living
   COMMAND rw_pack ${POLY_EXAMPLES}/example_2/smoke_small.ini length_distribution=weibull_nycander_gold dispersity=1.2
           directory=${CMAKE_BINARY_DIR}/smoke/randomwalk_living seed=3)
+add_test(NAME randomwalk.smoke_bimodal
+  COMMAND rw_pack ${POLY_EXAMPLES}/example_2/smoke_small.ini length_distribution=bimodal max_chain_length=24
+          directory=${CMAKE_BINARY_DIR}/smoke/randomwalk_bimodal seed=3)
 
 # ---- gusev --------------------------------------------------------------------------------------
 add_executable(gusev_tests gusev/test_main.cpp)
@@ -44,6 +47,9 @@ add_test(NAME gusev.smoke_ends
 add_test(NAME gusev.smoke_strands
   COMMAND gusev_build ${POLY_EXAMPLES}/example_3/smoke_small.ini procedure=strands conversion=0.99
           length_distribution=schulz_zimm dispersity=1.3 directory=${CMAKE_BINARY_DIR}/smoke/gusev_strands seed=5)
+add_test(NAME gusev.smoke_bimodal
+  COMMAND gusev_build ${POLY_EXAMPLES}/example_3/smoke_small.ini length_distribution=bimodal max_chain_length=24
+          directory=${CMAKE_BINARY_DIR}/smoke/gusev_bimodal seed=7)
 
 # ---- dll ----------------------------------------------------------------------------------------
 add_executable(dll_tests dll/test_main.cpp)

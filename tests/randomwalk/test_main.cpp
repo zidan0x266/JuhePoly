@@ -19,6 +19,7 @@
 #include <sstream>
 #include <string>
 #include <tuple>
+#include <utility>
 #include <vector>
 
 #include "rw/io/config.hpp"
@@ -410,7 +411,9 @@ void test_lengths() {
                               spec(LengthDistribution::LogNormal, 2, 1.5), spec(LengthDistribution::LogNormal, 10, 1.5, 10),
                               spec(LengthDistribution::SchulzZimm, 18, 1.5, 40), spec(LengthDistribution::Flory, 10, 1.5),
                               spec(LengthDistribution::Poisson, 2, 1), spec(LengthDistribution::WeibullNycanderGold, 10, 1.05),
-                              spec(LengthDistribution::WeibullNycanderGold, 1000, 1.34)}) {
+                              spec(LengthDistribution::WeibullNycanderGold, 1000, 1.34), spec(LengthDistribution::Bimodal, 9, 1),
+                              spec(LengthDistribution::Bimodal, 9, 1.5, 16), spec(LengthDistribution::Bimodal, 16, 1, 16),
+                              spec(LengthDistribution::Bimodal, 2, 1, 16)}) {
     bool threw = false;
     try {
       [[maybe_unused]] const ChainLengthDistribution d(s);
@@ -434,6 +437,29 @@ void test_lengths() {
   const ChainLengthDistribution bounded_flory(spec(LengthDistribution::Flory, 10, 1, 20));
   CHECK(close(bounded_flory.number_average(), 10.0, 1e-9) && bounded_flory.longest() <= 20);
   CHECK(!spec(LengthDistribution::Flory, 10, 1).monodisperse() && spec(LengthDistribution::SchulzZimm, 10, 1).monodisperse());
+
+  // bimodal: chains of min_chain_length or max_chain_length beads only, in the number ratio that
+  // gives the number average; the dispersity follows
+  for (const auto& [mean, max] : {std::pair{9.0, std::size_t{16}}, std::pair{9.0, std::size_t{30}}, std::pair{10.5, std::size_t{12}}}) {
+    const ChainLengthDistribution b(spec(LengthDistribution::Bimodal, mean, 1, max));
+    const double hi = static_cast<double>(max), phi = (hi - mean) / (hi - 2);
+    double inner = 0.0;
+    for (std::size_t n = 3; n < max; ++n) inner += b.probability(n);
+    CHECK(b.shortest() == 2 && b.longest() == max && inner == 0.0);
+    CHECK(close(b.probability(2), phi, 1e-12) && close(b.probability(max), 1 - phi, 1e-12) && close(b.parameters()[0], phi, 1e-12));
+    CHECK(close(b.number_average(), mean, 1e-12) && close(b.dispersity(), (4 * phi + hi * hi * (1 - phi)) / (mean * mean), 1e-12));
+  }
+  CHECK(!spec(LengthDistribution::Bimodal, 9, 1, 16).monodisperse());
+  CHECK(ChainLengthDistribution(spec(LengthDistribution::Bimodal, 9, 1, 16)).describe() == "bimodal, 0.5 at 2 beads and 0.5 at 16 beads");
+  std::string no_long_chains;
+  try {
+    [[maybe_unused]] const ChainLengthDistribution b(spec(LengthDistribution::Bimodal, 9, 1));
+  } catch (const std::invalid_argument& e) {
+    no_long_chains = e.what();
+  }
+  CHECK(no_long_chains.contains("needs max_chain_length"));
+  CHECK(poly::chains::bounded_by_system(spec(LengthDistribution::Bimodal, 9, 1), 1000).max_length == 0);
+  CHECK(poly::chains::bounded_by_system(spec(LengthDistribution::Flory, 9, 1), 1000).max_length == 9000);
 
   // Weibull-Nycander-Gold: exact averages, a dispersity that grows with r = kp/ki, and at most
   // 4/3 for long chains (Gold's bound for slow initiation)
@@ -521,6 +547,19 @@ void test_lengths() {
   CHECK(drawn.chains == n && drawn.beads == std::accumulate(lengths.begin(), lengths.end(), std::size_t{0}));
   CHECK(close(drawn.number_average, 18.0, 2e-3) && close(drawn.dispersity(), 1.5, 5e-3));
 
+  // a bimodal sample holds only the two lengths, the short chains within one of their expected number
+  const ChainLengthDistribution bimodal(spec(LengthDistribution::Bimodal, 9, 1, 12));  // 30 % of 2 beads
+  poly::Rng bimodal_rng(8);
+  const auto two_lengths = bimodal.sample(1001, bimodal_rng);
+  CHECK(std::ranges::all_of(two_lengths, [](std::size_t l) { return l == 2 || l == 12; }));
+  CHECK(std::fabs(static_cast<double>(std::ranges::count(two_lengths, std::size_t{2})) - 1001 * 0.3) < 1.0);
+  std::ostringstream bimodal_table;  // the lengths in between, with no chains, are not listed
+  write_length_table(bimodal_table, bimodal, two_lengths);
+  std::istringstream bimodal_rows(bimodal_table.str());
+  std::size_t data_rows = 0;
+  for (std::string row; std::getline(bimodal_rows, row);) data_rows += !row.starts_with("#");
+  CHECK(data_rows == 2 && bimodal_table.str().contains("\n2 ") && bimodal_table.str().contains("\n12 "));
+
   // the length table lists every chain once
   std::ostringstream table;
   write_length_table(table, d, lengths);
@@ -562,6 +601,11 @@ void test_config() {
   Config unbounded = cfg;
   unbounded.lengths.max_length = 0;
   CHECK(unbounded.length_spec().max_length == 125);  // all chain beads: 10 chains of 12.5
+  Config two = unbounded;
+  CHECK(two.set("length_distribution", "Bimodal").has_value() && two.set("dispersity", "1").has_value());
+  CHECK(two.set("max_chain_length", "20").has_value() && two.lengths.distribution == LengthDistribution::Bimodal);
+  two.validate();
+  CHECK(two.length_spec().max_length == 20 && two.to_ini().contains("length_distribution = bimodal"));
 
   // to_ini round trip
   const auto dir = std::filesystem::temp_directory_path() / "rw_test_config";
@@ -588,7 +632,10 @@ void test_config() {
                                 std::vector<std::string>{"length_distribution=gaussian", "dispersity=2"},
                                 std::vector<std::string>{"length_distribution=lognormal", "dispersity=0.9"},
                                 std::vector<std::string>{"length_distribution=lognormal", "dispersity=1.2",
-                                                         "min_chain_length=18"}}) {
+                                                         "min_chain_length=18"},
+                                std::vector<std::string>{"length_distribution=bimodal"},  // no long chains
+                                std::vector<std::string>{"length_distribution=bimodal", "max_chain_length=30",
+                                                         "dispersity=2"}}) {
     threw = false;
     try {
       Config bad;

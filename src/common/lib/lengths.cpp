@@ -94,6 +94,7 @@ class LogRatio {
       case LengthDistribution::Flory: return -(n - n0_) / f_.location;
       case LengthDistribution::Poisson: return (n - n0_) * std::log(f_.location) - (std::lgamma(n) - lgamma_n0_);
       case LengthDistribution::WeibullNycanderGold:  // tabulated, see scan()
+      case LengthDistribution::Bimodal:              // not scanned: tabulated by the constructor
       case LengthDistribution::Monodisperse: break;
     }
     return -std::numeric_limits<double>::infinity();
@@ -116,6 +117,7 @@ double mode(const Shape& f) {
     case LengthDistribution::Flory: return 0.0;
     case LengthDistribution::Poisson: return f.location + 1;
     case LengthDistribution::WeibullNycanderGold:
+    case LengthDistribution::Bimodal:
     case LengthDistribution::Monodisperse: break;
   }
   return f.location;
@@ -309,6 +311,7 @@ std::string_view to_string(LengthDistribution d) noexcept {
     case LengthDistribution::Flory: return "flory";
     case LengthDistribution::Poisson: return "poisson";
     case LengthDistribution::WeibullNycanderGold: return "weibull_nycander_gold";
+    case LengthDistribution::Bimodal: return "bimodal";
   }
   return "?";
 }
@@ -316,7 +319,7 @@ std::string_view to_string(LengthDistribution d) noexcept {
 std::optional<LengthDistribution> parse_length_distribution(std::string_view s) noexcept {
   for (const auto d : {LengthDistribution::Monodisperse, LengthDistribution::Gaussian, LengthDistribution::SchulzZimm,
                        LengthDistribution::LogNormal, LengthDistribution::Flory, LengthDistribution::Poisson,
-                       LengthDistribution::WeibullNycanderGold}) {
+                       LengthDistribution::WeibullNycanderGold, LengthDistribution::Bimodal}) {
     if (s == to_string(d)) return d;
   }
   return std::nullopt;
@@ -350,8 +353,16 @@ ChainLengthDistribution::ChainLengthDistribution(const LengthSpec& spec) : spec_
   }
   const LengthDistribution family = spec.distribution;
   if (one_parameter(family) && spec.dispersity != 1) {
-    fail(std::format("a {} distribution has one parameter: chain_length sets its dispersity, so leave dispersity out",
+    fail(std::format("a {} distribution has one parameter: chain_length sets its dispersity, so leave dispersity out "
+                     "or set it to 1",
                      to_string(family)));
+  }
+  if (family == LengthDistribution::Bimodal) {
+    if (spec.dispersity != 1) {
+      fail("a bimodal distribution takes its dispersity from chain_length, min_chain_length and max_chain_length, so "
+           "leave dispersity out or set it to 1");
+    }
+    if (!spec.max_length) fail("a bimodal distribution needs max_chain_length, the length of its long chains");
   }
 
   if (spec.monodisperse()) {
@@ -366,6 +377,23 @@ ChainLengthDistribution::ChainLengthDistribution(const LengthSpec& spec) : spec_
   if (!(spec.mean > lo && spec.mean < hi)) {
     fail(std::format("for a {} distribution, chain_length must lie strictly between min_chain_length and max_chain_length",
                      to_string(family)));
+  }
+  if (family == LengthDistribution::Bimodal) {
+    // chains of lo or hi beads only, with the number fraction phi of short chains that gives the mean
+    if (static_cast<double>(spec.max_length - spec.min_length) > kMaxSupport) {
+      fail(std::format("a bimodal distribution needs max_chain_length - min_chain_length of at most {}", kMaxSupport));
+    }
+    const double phi = (hi - spec.mean) / (hi - lo);
+    parameters_ = {phi, 0.0};
+    first_ = spec.min_length;
+    p_.assign(spec.max_length - spec.min_length + 1, 0.0);
+    p_.front() = phi;
+    p_.back() = 1 - phi;
+    cdf_.assign(p_.size(), phi);
+    cdf_.back() = 1.0;
+    number_average_ = phi * lo + (1 - phi) * hi;
+    weight_average_ = (phi * lo * lo + (1 - phi) * hi * hi) / number_average_;
+    return;
   }
   if (one_parameter(family)) {
     const auto x = solve_location(family, 0.0, spec.mean, lo, hi);
@@ -474,6 +502,9 @@ std::string ChainLengthDistribution::describe() const {
     case LengthDistribution::Poisson: return std::format("Poisson, a = {:.6g}", parameters_[0]);
     case LengthDistribution::WeibullNycanderGold:
       return std::format("Weibull-Nycander-Gold, v = {:.6g}, r = kp/ki = {:.6g}", parameters_[0], parameters_[1]);
+    case LengthDistribution::Bimodal:
+      return std::format("bimodal, {:.6g} at {} beads and {:.6g} at {} beads", parameters_[0], shortest(), 1 - parameters_[0],
+                         longest());
     case LengthDistribution::Monodisperse: break;
   }
   return "?";
@@ -509,7 +540,7 @@ std::optional<std::expected<void, std::string>> set_length_key(LengthSpec& spec,
     if (!d) {
       return std::unexpected(
           "config key 'length_distribution': expected 'monodisperse', 'gaussian', 'schulz_zimm', 'lognormal', 'flory', "
-          "'poisson' or 'weibull_nycander_gold'");
+          "'poisson', 'weibull_nycander_gold' or 'bimodal'");
     }
     spec.distribution = *d;
     return std::expected<void, std::string>{};
@@ -526,19 +557,21 @@ std::string length_keys_ini(const LengthSpec& spec) {
 }
 
 LengthSpec bounded_by_system(LengthSpec spec, std::size_t n_chains) {
-  if (spec.max_length == 0) spec.max_length = static_cast<std::size_t>(std::llround(static_cast<double>(n_chains) * spec.mean));
+  if (spec.max_length == 0 && spec.distribution != LengthDistribution::Bimodal) {
+    spec.max_length = static_cast<std::size_t>(std::llround(static_cast<double>(n_chains) * spec.mean));
+  }
   return spec;
 }
 
 std::string describe_target(const LengthSpec& spec) {
-  if (one_parameter(spec.distribution)) return std::format("{} lengths of number-average {}", to_string(spec.distribution), spec.mean);
+  if (dispersity_follows(spec.distribution)) return std::format("{} lengths of number-average {}", to_string(spec.distribution), spec.mean);
   return std::format("{} lengths of number-average {} and dispersity {}", to_string(spec.distribution), spec.mean, spec.dispersity);
 }
 
 void write_length_table(std::ostream& out, const ChainLengthDistribution& distribution, std::span<const std::size_t> lengths) {
   const LengthSpec& spec = distribution.spec();
   const LengthStats drawn = length_stats(lengths);
-  if (one_parameter(spec.distribution)) {
+  if (dispersity_follows(spec.distribution)) {
     std::println(out, "# chain lengths: {} distribution, number-average {} ({})", to_string(spec.distribution), spec.mean,
                  distribution.describe());
   } else {

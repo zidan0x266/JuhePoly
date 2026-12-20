@@ -41,6 +41,14 @@ build/src/randomwalk/rw_pack examples/example_2/endlink_polydisperse.ini
 build/src/randomwalk/rw_pack examples/example_2/endlink_polydisperse.ini length_distribution=gaussian dispersity=1.1 directory=endlink_G1.1
 ```
 
+A bimodal mixture takes its two lengths from `min_chain_length` and `max_chain_length` and no
+`dispersity`, which follows from the three lengths (`dispersity=1` resets that of the file). Equal
+numbers of chains of 2 and 34 beads give the number average of 18 and Đ = 1.79:
+
+```bash
+build/src/randomwalk/rw_pack examples/example_2/endlink_polydisperse.ini length_distribution=bimodal dispersity=1 max_chain_length=34 directory=endlink_bimodal
+```
+
 The run writes `chain_lengths.dat` with the lengths drawn and those expected. The LAMMPS scripts
 work for any chain lengths, as they find the reactive chain ends by atom type.
 

@@ -10,7 +10,7 @@ moves here when a second module needs it; until then it stays in its module. The
 | `poly/geometry/` | `poly::geometry` | integer and real vectors, periodic face-centered cubic (FCC) lattice | 3dbfm, randomwalk, gusev, dll |
 | `poly/topology/` | `poly::topology` | molecules as disjoint sets of units (union-find), bond lists of fixed capacity | 3dbfm, dll, statistical |
 | `poly/chem/` | `poly::chem` | unit states, reaction schemes (FRP, ATRP), reaction bookkeeping, per-sample output tables | 3dbfm, dll, statistical |
-| `poly/chains/` | `poly::chains` | chain-length distributions (Gaussian, Schulz–Zimm, log-normal, Flory, Poisson, Weibull–Nycander–Gold) of given number average and dispersity, their configuration keys and the table of lengths drawn | randomwalk, gusev |
+| `poly/chains/` | `poly::chains` | chain-length distributions (Gaussian, Schulz–Zimm, log-normal, Flory, Poisson, Weibull–Nycander–Gold, bimodal) of given number average and, for the two-parameter shapes, dispersity, their configuration keys and the table of lengths drawn | randomwalk, gusev |
 | `poly/endlink/` | `poly::endlink` | the end-linking system that the packing modules build (chains, cross-linkers, links with their periodic images, lattice or continuous positions), its statistics and check, its LAMMPS data, XYZ and link writers, the shared keys and the steps of a run | randomwalk, gusev |
 | `poly/io/` | `poly::io` | output files that report failure, PDB and PSF writers, LAMMPS data header | 3dbfm, randomwalk, gusev, dll, statistical |
 
